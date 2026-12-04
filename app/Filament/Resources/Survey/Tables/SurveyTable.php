@@ -72,6 +72,7 @@ class SurveyTable
                     ->action(
                         Action::make('changeAccessLevel')
                             ->label('Ubah Akses')
+                            ->disabled(fn (Survey $record): bool => ! (auth()->user()?->can('update', $record) ?? false))
                             ->modalHeading(fn (Survey $record) => "Ubah Akses Survei: {$record->title}")
                             ->modalDescription('Pilih pengaturan hak akses untuk survei ini.')
                             ->modalIcon('heroicon-o-lock-closed')
@@ -186,6 +187,7 @@ class SurveyTable
                     ->icon('heroicon-o-pencil-square')
                     ->color('warning')
                     ->tooltip('Buka Form Builder')
+                    ->visible(fn (Survey $record): bool => auth()->user()?->can('update', $record) ?? false)
                     ->url(fn ($record) => SurveyResource::getUrl('design', ['record' => $record])),
                 ActionGroup::make([
                     Action::make('copyLinkMenu')

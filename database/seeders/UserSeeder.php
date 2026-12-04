@@ -12,13 +12,14 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        $admin = User::updateOrCreate(
-            ['email' => 'admin@gmail.com'],
-            [
-                'name' => 'Admin',
-                'password' => bcrypt('Admin'),
-            ]
-        );
-
+        if (app()->environment(['local', 'testing'])) {
+            User::updateOrCreate(
+                ['email' => 'admin@gmail.com'],
+                [
+                    'name' => 'Viewer Admin',
+                    'password' => bcrypt('Admin'),
+                ]
+            );
+        }
     }
 }

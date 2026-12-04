@@ -33,6 +33,7 @@ class ManageUsers extends ManageRecords
                 ->label('Import / Tambah User')
                 ->color('info')
                 ->icon('heroicon-o-users')
+                ->visible(fn (): bool => auth()->user()?->can('Create:User') ?? false)
                 ->form([
                     Select::make('role')
                         ->label('Peran (Role)')
