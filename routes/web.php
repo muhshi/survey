@@ -39,7 +39,7 @@ Route::get('/survey-groups/template-import-user', function () {
     );
 })->middleware(['auth'])->name('survey.groups.template-import-user');
 
-// Survey / Quiz Export Recap Route
+// Survey / Quiz Export & Print Recap Routes
 Route::get('/admin/surveys/{survey}/export-recap', [SurveyController::class, 'exportRecap'])
     ->middleware(['auth'])
     ->name('survey.export-recap');
@@ -48,3 +48,7 @@ Route::get('/admin/surveys/{survey}/export-recap', [SurveyController::class, 'ex
 Route::get('/admin/jawaban-respondens/export', [SurveyController::class, 'exportJawabanResponden'])
     ->middleware(['auth'])
     ->name('jawaban-responden.export');
+
+Route::get('/admin/surveys/{survey}/print-recap', [SurveyController::class, 'printRecap'])
+    ->middleware(['auth'])
+    ->name('survey.print-recap');

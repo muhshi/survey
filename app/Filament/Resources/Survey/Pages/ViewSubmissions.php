@@ -8,8 +8,8 @@ use App\Models\Survey;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
@@ -36,6 +37,30 @@ class ViewSubmissions extends Page implements HasSchemas, HasTable
     protected static ?string $title = 'Jawaban Responden';
 
     public Survey $record;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('qrCode')
+                ->label('QR Code')
+                ->icon('heroicon-o-qr-code')
+                ->color('gray')
+                ->modalHeading(fn () => "QR Code: {$this->record->title}")
+                ->modalDescription('Scan atau cetak QR Code ini untuk memudahkan responden membuka formulir.')
+                ->modalWidth('md')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Tutup')
+                ->modalContent(fn () => view('filament.resources.survey.modals.qr-code', [
+                    'survey' => $this->record,
+                ])),
+            Action::make('printRecap')
+                ->label('Cetak Rekap (TTD)')
+                ->icon('heroicon-o-printer')
+                ->color(Color::Sky)
+                ->url(fn () => route('survey.print-recap', $this->record))
+                ->openUrlInNewTab(),
+        ];
+    }
 
     public function schema(Schema $schema): Schema
     {
@@ -78,18 +103,42 @@ class ViewSubmissions extends Page implements HasSchemas, HasTable
 
     public function table(Table $table): Table
     {
+        $hasSignatureField = in_array('signaturepad', $this->record->getParsedSchema()['types'] ?? [], true);
+
         return $table
-            ->query(JawabanResponden::query()->where('survey_id', $this->record->id))
+            ->query(JawabanResponden::query()->where('survey_id', $this->record->id)->with('user'))
             ->columns([
                 TextColumn::make('id')
                     ->label('#')
                     ->sortable(),
-                TextColumn::make('user.name')
+                TextColumn::make('responden_name')
                     ->label('Responden')
-                    ->default('Anonim')
-                    ->searchable()
-                    ->sortable()
+                    ->getStateUsing(function (JawabanResponden $record): string {
+                        if ($record->user) {
+                            return $record->user->name;
+                        }
+
+                        return $record->payload['nama_lengkap']
+                            ?? $record->payload['nama']
+                            ?? $record->payload['nama_peserta']
+                            ?? $record->payload['nama_kk']
+                            ?? 'Anonim';
+                    })
+                    ->description(fn (JawabanResponden $record): ?string => $record->payload['instansi'] ?? $record->payload['nama_opd'] ?? null)
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function (Builder $q) use ($search): void {
+                            $q->whereHas('user', fn (Builder $uq) => $uq->where('name', 'like', "%{$search}%"))
+                                ->orWhere('payload->nama', 'like', "%{$search}%")
+                                ->orWhere('payload->nama_lengkap', 'like', "%{$search}%")
+                                ->orWhere('payload->instansi', 'like', "%{$search}%")
+                                ->orWhere('payload->nama_opd', 'like', "%{$search}%");
+                        });
+                    })
                     ->weight(FontWeight::Bold),
+                ViewColumn::make('signature_preview')
+                    ->label('Tanda Tangan')
+                    ->view('filament.components.signature-thumbnail')
+                    ->visible($hasSignatureField),
                 TextColumn::make('submitted_at')
                     ->label('Waktu Submit')
                     ->dateTime('d M Y H:i')
@@ -134,34 +183,21 @@ class ViewSubmissions extends Page implements HasSchemas, HasTable
                     ->infolist([
                         Section::make('Data Responden')
                             ->schema([
-                                TextEntry::make('user.name')->label('Nama')->default('Anonim'),
+                                TextEntry::make('responden_display')
+                                    ->label('Nama')
+                                    ->getStateUsing(fn (JawabanResponden $record): string => $record->user?->name
+                                        ?? $record->payload['nama_lengkap']
+                                        ?? $record->payload['nama']
+                                        ?? $record->payload['nama_peserta']
+                                        ?? 'Anonim'),
                                 TextEntry::make('submitted_at')->label('Waktu Submit')->dateTime('d M Y H:i:s'),
                                 TextEntry::make('metadata.ip')->label('IP Metadata'),
                             ])->columns(3),
                         Section::make('Isi Kuesioner')
                             ->schema([
-                                KeyValueEntry::make('payload')
-                                    ->label('Jawaban yang Dikirimkan')
-                                    ->keyLabel('Pertanyaan / Field')
-                                    ->valueLabel('Jawaban')
-                                    ->getStateUsing(function ($record) {
-                                        return collect($record->payload ?? [])->map(function ($value) {
-                                            if (is_array($value)) {
-                                                if ($value !== [] && array_keys($value) !== range(0, count($value) - 1)) {
-                                                    return collect($value)
-                                                        ->map(fn ($v, $k) => "{$k}: ".(is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : (string) $v))
-                                                        ->implode(' | ');
-                                                }
-
-                                                return implode(', ', array_map(fn ($v) => is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : (string) $v, $value));
-                                            }
-                                            if (is_bool($value)) {
-                                                return $value ? 'Ya' : 'Tidak';
-                                            }
-
-                                            return (string) $value;
-                                        })->toArray();
-                                    }),
+                                ViewEntry::make('payload_preview')
+                                    ->hiddenLabel()
+                                    ->view('filament.components.submission-payload-preview'),
                             ]),
                     ]),
             ]);

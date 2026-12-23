@@ -209,11 +209,29 @@ class SurveyTable
                         ->color('gray')
                         ->url(fn (Survey $record) => $record->getPublicUrl())
                         ->openUrlInNewTab(),
+                    Action::make('qrCode')
+                        ->label('QR Code Survei')
+                        ->icon('heroicon-o-qr-code')
+                        ->color('gray')
+                        ->modalHeading(fn (Survey $record) => "QR Code: {$record->title}")
+                        ->modalDescription('Scan, unduh PNG, atau cetak poster QR untuk ditempel di meja layanan/resepsionis.')
+                        ->modalWidth('md')
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Tutup')
+                        ->modalContent(fn (Survey $record) => view('filament.resources.survey.modals.qr-code', [
+                            'survey' => $record,
+                        ])),
                     Action::make('viewSubmissions')
                         ->label('Lihat Semua Jawaban')
                         ->icon('heroicon-o-eye')
                         ->color('info')
                         ->url(fn ($record) => SurveyResource::getUrl('submissions', ['record' => $record])),
+                    Action::make('printRecap')
+                        ->label('Cetak Rekap (TTD)')
+                        ->icon('heroicon-o-printer')
+                        ->color('info')
+                        ->url(fn (Survey $record) => route('survey.print-recap', $record))
+                        ->openUrlInNewTab(),
                     Action::make('exportRecap')
                         ->label(fn (Survey $record) => $record->is_quiz ? 'Export Rekap Kuis (Excel)' : 'Export Jawaban (Excel)')
                         ->icon('heroicon-o-document-arrow-down')

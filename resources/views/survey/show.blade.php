@@ -325,6 +325,22 @@
         line-height: 1.6 !important;
     }
 
+    /* SignaturePad responsive & touch-friendly styling */
+    .sd-signaturepad, .sjs_sp_container {
+        width: 100% !important;
+        max-width: 100% !important;
+        border: 1.5px dashed #cbd5e1 !important;
+        border-radius: 12px !important;
+        background-color: #ffffff !important;
+        overflow: hidden;
+    }
+    .sd-signaturepad canvas, .sjs_sp_container canvas {
+        width: 100% !important;
+        max-width: 100% !important;
+        touch-action: none !important;
+        display: block;
+    }
+
     /* Small, consistent question numbers */
     .sd-question__number,
     .sd-question__num,
@@ -1073,9 +1089,13 @@
             applySurveyTheme();
             window.addEventListener('themechange', applySurveyTheme);
 
+            @php
+                $shouldPrefillUser = Auth::check() && ($survey->requiresAuth() || $survey->is_quiz || $survey->mode !== App\Enums\SurveyMode::Multi);
+            @endphp
+
             @if(isset($existingSubmission) && $existingSubmission)
                 model.data = {!! json_encode($existingSubmission->payload ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!};
-            @elseif(Auth::check())
+            @elseif($shouldPrefillUser)
                 model.data = {
                     "nama_lengkap": {!! json_encode(Auth::user()->name) !!},
                     "nama": {!! json_encode(Auth::user()->name) !!},
@@ -1144,7 +1164,7 @@
             window.resetSurveyRunner = function() {
                 try { localStorage.removeItem(draftKey); } catch(e) {}
                 model.clear(false);
-                @if(Auth::check())
+                @if($shouldPrefillUser)
                 model.data = {
                     "nama_lengkap": {!! json_encode(Auth::user()->name) !!},
                     "nama": {!! json_encode(Auth::user()->name) !!},

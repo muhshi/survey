@@ -1,0 +1,49 @@
+{
+ "title": "Buku Tamu Digital BPS Kabupaten Demak",
+ "description": "Silakan isi data kunjungan Anda pada formulir buku tamu di bawah ini. Tanggal dan waktu kedatangan tercatat otomatis oleh sistem.",
+ "logoPosition": "right",
+ "pages": [
+  {
+   "name": "page_buku_tamu",
+   "elements": [
+    {
+     "type": "text",
+     "name": "nama",
+     "title": "Nama Lengkap",
+     "placeholder": "Masukkan nama lengkap Anda",
+     "isRequired": true
+    },
+    {
+     "type": "text",
+     "name": "instansi",
+     "title": "Instansi / Asal",
+     "placeholder": "Contoh: Dinas Kominfo Kab. Demak / Akademisi / Masyarakat Umum",
+     "isRequired": true
+    },
+    {
+     "type": "comment",
+     "name": "keperluan",
+     "title": "Keperluan",
+     "placeholder": "Tuliskan keperluan kunjungan atau petugas/bidang yang ingin ditemui",
+     "rows": 3,
+     "isRequired": true
+    },
+    {
+     "type": "signaturepad",
+     "name": "ttd",
+     "title": "Tanda Tangan",
+     "description": "Silakan bubuhkan tanda tangan Anda pada kotak di bawah ini.",
+     "isRequired": true,
+     "signatureWidth": 500,
+     "signatureHeight": 220,
+     "penColor": "#0f172a",
+     "backgroundColor": "#ffffff",
+     "allowClear": true,
+     "dataFormat": "png"
+    }
+   ]
+  }
+ ],
+ "showQuestionNumbers": "off",
+ "completeText": "Kirim Buku Tamu"
+}

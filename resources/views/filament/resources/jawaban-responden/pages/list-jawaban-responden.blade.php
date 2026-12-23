@@ -1169,6 +1169,21 @@
                                     <p style="font-size: 13px; color: #94a3b8; font-style: italic; padding: 16px 0; text-align: center;">
                                         Belum ada tanggapan untuk pertanyaan ini.
                                     </p>
+                                @elseif($q['is_signature'] ?? false)
+                                    {{-- SIGNATURE PAD THUMBNAILS --}}
+                                    <div style="padding-top: 14px;">
+                                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;">
+                                            @foreach($q['signatures'] ?? [] as $sig)
+                                                <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; background: #ffffff; text-align: center;">
+                                                    <img src="{{ $sig['src'] }}" alt="TTD {{ $sig['name'] }}" style="height: 60px; max-width: 100%; object-fit: contain; margin: 0 auto; display: block;">
+                                                    <div style="font-size: 11px; font-weight: 700; color: #1e293b; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ $sig['name'] }}</div>
+                                                    @if(!empty($sig['time']))
+                                                        <div style="font-size: 10px; color: #94a3b8;">{{ $sig['time'] }}</div>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
                                 @elseif($isChart && $chartType === 'donut')
                                     {{-- A. DONUT CHART (Untuk pertanyaan dengan opsi 2 - 6) --}}
                                     @php

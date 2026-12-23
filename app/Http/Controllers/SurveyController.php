@@ -305,4 +305,60 @@ class SurveyController extends Controller
             'latest_submission',
         ], $remainingFields)));
     }
+
+    /**
+     * Display a print-ready recap table (including rendered signature images).
+     */
+    public function printRecap(Request $request, Survey $survey): View
+    {
+        $user = $request->user();
+
+        if (! $user || (! $user->can('view', $survey) && ! $user->can('viewAny', JawabanResponden::class) && ! $user->hasAnyRole(['super_admin', 'admin']))) {
+            abort(403, 'Anda tidak memiliki izin untuk mencetak rekap survei ini.');
+        }
+
+        $submittedFrom = $request->query('submitted_from');
+        $submittedUntil = $request->query('submitted_until');
+        $search = trim((string) $request->query('q', ''));
+        $sort = $request->query('sort') === 'desc' ? 'desc' : 'asc';
+
+        $submissions = JawabanResponden::query()
+            ->with('user')
+            ->where('survey_id', $survey->id)
+            ->when($submittedFrom, fn ($q, $date) => $q->whereDate('submitted_at', '>=', $date))
+            ->when($submittedUntil, fn ($q, $date) => $q->whereDate('submitted_at', '<=', $date))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%"))
+                        ->orWhere('payload', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('submitted_at', $sort)
+            ->orderBy('id', $sort)
+            ->get();
+
+        $parsed = $survey->getParsedSchema();
+        $fields = $parsed['fields'] ?? [];
+        $choicesMap = $parsed['choices'] ?? [];
+        $typesMap = $parsed['types'] ?? [];
+
+        if (empty($fields) && $submissions->isNotEmpty()) {
+            $keys = $submissions->flatMap(fn ($s) => array_keys($s->payload ?? []))->unique()->values();
+            foreach ($keys as $key) {
+                $fields[$key] = ucwords(str_replace('_', ' ', (string) $key));
+            }
+        }
+
+        return view('survey.print-recap', compact(
+            'survey',
+            'submissions',
+            'fields',
+            'choicesMap',
+            'typesMap',
+            'submittedFrom',
+            'submittedUntil',
+            'search',
+            'sort',
+        ));
+    }
 }

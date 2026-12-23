@@ -141,6 +141,7 @@ class ListJawabanResponden extends ListRecords
         $parsed = $survey->getParsedSchema();
         $fields = $parsed['fields'];
         $choicesMap = $parsed['choices'];
+        $typesMap = $parsed['types'] ?? [];
 
         // For quiz surveys, summarize using 1 best attempt per participant (highest score, fastest time on tie)
         $submissions = $survey->is_quiz
@@ -151,8 +152,10 @@ class ListJawabanResponden extends ListRecords
                 null,
                 $this->excludePegawai,
             )->pluck('best_attempt')
-            : JawabanResponden::where('survey_id', $this->selectedSurveyId)->get();
-
+            : JawabanResponden::with('user')
+                ->where('survey_id', $this->selectedSurveyId)
+                ->latest('submitted_at')
+                ->get();
         $totalResponses = $submissions->count();
 
         $stats = [];
@@ -163,6 +166,8 @@ class ListJawabanResponden extends ListRecords
                 'total_answered' => 0,
                 'counts' => [],
                 'recent_text' => [],
+                'is_signature' => ($typesMap[$key] ?? null) === 'signaturepad',
+                'signatures' => [],
             ];
         }
 
@@ -172,7 +177,20 @@ class ListJawabanResponden extends ListRecords
                 $val = $payload[$key] ?? null;
                 if ($val !== null && $val !== '') {
                     $stats[$key]['total_answered']++;
-                    if (is_array($val)) {
+                    if ($stats[$key]['is_signature'] || Survey::isImageDataUri($val)) {
+                        $stats[$key]['is_signature'] = true;
+                        if (Survey::isImageDataUri($val) && count($stats[$key]['signatures']) < 12) {
+                            $stats[$key]['signatures'][] = [
+                                'src' => $val,
+                                'name' => $sub->user?->name
+                                    ?? $payload['nama_lengkap']
+                                    ?? $payload['nama']
+                                    ?? $payload['nama_peserta']
+                                    ?? 'Tamu',
+                                'time' => $sub->submitted_at?->format('d/m H:i') ?? '',
+                            ];
+                        }
+                    } elseif (is_array($val)) {
                         foreach ($val as $item) {
                             $vStr = is_string($item) ? $item : json_encode($item);
                             @$stats[$key]['counts'][$vStr]++;
@@ -191,6 +209,14 @@ class ListJawabanResponden extends ListRecords
         }
 
         foreach ($stats as $key => &$item) {
+            if ($item['is_signature']) {
+                $item['is_chart'] = false;
+                $item['chart_type'] = 'signature';
+                $item['distinct_count'] = $item['total_answered'];
+
+                continue;
+            }
+
             arsort($item['counts']);
             $distinctCount = count($item['counts']);
             $hasPredefinedChoices = isset($choicesMap[$key]);
@@ -215,6 +241,13 @@ class ListJawabanResponden extends ListRecords
                 ->icon('heroicon-o-arrow-path')
                 ->color('gray')
                 ->action(fn () => $this->resetTable()),
+            Action::make('printRecap')
+                ->label('Cetak Rekap (TTD)')
+                ->icon('heroicon-o-printer')
+                ->color('info')
+                ->visible(fn () => $this->currentSurvey !== null)
+                ->url(fn () => $this->currentSurvey ? route('survey.print-recap', $this->currentSurvey) : '#')
+                ->openUrlInNewTab(),
         ];
     }
 }

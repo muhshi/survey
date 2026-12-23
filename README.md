@@ -25,6 +25,18 @@ Platform survei dinamis yang memungkinkan pembuatan kuesioner kompleks menggunak
 
 ## Changelog
 
+### 2026-12-23
+- **Fitur Baru: Buku Tamu Digital (QR Code + Tanda Tangan) & Cetak Rekap TTD**:
+  - **Skema & Seeder Buku Tamu (`database/surveys/buku-tamu.json` & `BukuTamuSurveySeeder`)**: Menambahkan formulir buku tamu digital publik (`access_level: public`, `mode: multi`) dengan field Nama Lengkap, Instansi / Asal, Keperluan, serta Tanda Tangan (`signaturepad`), sementara tanggal & jam kunjungan dicatat otomatis oleh `submitted_at`.
+  - **Optimalisasi Runner untuk `signaturepad` & Kiosk/Buku Tamu**: Memperbaiki CSS responsif serta `touch-action: none` pada kanvas `signaturepad` di `resources/views/survey/show.blade.php`, dan menonaktifkan auto-prefill nama/email akun login pada survei publik mode `multi` agar perangkat resepsionis yang sedang login admin tidak mengisi nama operator secara otomatis.
+  - **Preview Tanda Tangan di Panel Admin & Export Excel Aman**:
+    - Menambahkan komponen `submission-payload-preview.blade.php` dan `signature-thumbnail.blade.php` untuk merender gambar tanda tangan (dengan validasi `Survey::isImageDataUri()`) pada tabel `ViewSubmissions`, modal detail jawaban, serta tab Grafik Ringkasan `ListJawabanResponden` (menggantikan teks Base64 mentah).
+    - Memperbarui `JawabanRespondenTable` agar mengenali field `nama` dan `instansi`, serta memperbarui `JawabanRespondenExport` agar data gambar Base64 diekspor sebagai `[Tanda Tangan Tersimpan]` (mencegah batas karakter sel Excel terlampaui).
+  - **Halaman Cetak Rekap Buku Tamu (`/admin/surveys/{survey}/print-recap`)**: Menambahkan tampilan rekap tabel siap cetak/PDF berorientasi landscape A4 lengkap dengan filter rentang tanggal, pencarian, urutan, serta render gambar tanda tangan per baris.
+  - **Modal QR Code Survei di Admin**: Menambahkan aksi **QR Code** pada `SurveyTable` dan `ViewSubmissions` (`chillerlan/php-qrcode`) dilengkapi fitur unduh PNG dan cetak poster meja resepsionis.
+  - **Perbaikan Redirect Autentikasi Route Non-Filament**: Menambahkan `redirectGuestsTo` ke `filament.admin.auth.login` di `bootstrap/app.php` untuk rute web ber-middleware `auth` seperti `export-recap` dan `print-recap`.
+  - **Pengujian Otomatis**: Menambahkan Pest feature tests di `tests/Feature/BukuTamuAndPrintRecapTest.php`.
+
 ### 2026-11-21
 - **Penyempurnaan Styling Accordion & Opsi Darurat / Pengembang**:
   - **Perbaikan Bug CSS Accordion Chevron**: Menghapus konflik inline binding `:style` Alpine.js yang menyebabkan SVG icon chevron membesar tidak wajar (*giant chevron*), beralih ke class CSS scoped `.sso-fallback-chevron` dan state `.is-open` untuk rotasi 180 derajat yang mulus.

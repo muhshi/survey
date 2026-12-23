@@ -148,7 +148,9 @@ class JawabanRespondenExport extends DefaultValueBinder implements FromQuery, Wi
                 default:
                     $val = $payload[$field] ?? null;
 
-                    if (is_bool($val)) {
+                    if (Survey::isImageDataUri($val)) {
+                        $row[] = '[Tanda Tangan Tersimpan]';
+                    } elseif (is_bool($val)) {
                         $row[] = $val ? 'Ya' : 'Tidak';
                     } elseif (is_array($val)) {
                         $isAssoc = $val !== [] && array_keys($val) !== range(0, count($val) - 1);

@@ -13,6 +13,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -51,12 +52,17 @@ class JawabanRespondenTable
                             return $record->payload['nama_lengkap'];
                         }
 
-                        // 4. Nama peserta di payload
+                        // 4. Nama umum (mis. Buku Tamu) di payload
+                        if (! empty($record->payload['nama'])) {
+                            return $record->payload['nama'];
+                        }
+
+                        // 5. Nama peserta di payload
                         if (! empty($record->payload['nama_peserta'])) {
                             return $record->payload['nama_peserta'];
                         }
 
-                        // 5. Nama KK di payload
+                        // 6. Nama KK di payload
                         if (! empty($record->payload['nama_kk'])) {
                             return $record->payload['nama_kk'].' (KK)';
                         }
@@ -65,8 +71,9 @@ class JawabanRespondenTable
                     })
                     ->description(function ($record) {
                         $items = [];
-                        if (! empty($record->payload['nama_opd'])) {
-                            $items[] = '🏢 '.$record->payload['nama_opd'];
+                        $instansi = $record->payload['nama_opd'] ?? $record->payload['instansi'] ?? null;
+                        if (! empty($instansi)) {
+                            $items[] = '🏢 '.$instansi;
                         }
                         if (! empty($record->payload['nik'])) {
                             $items[] = 'NIK: '.$record->payload['nik'];
@@ -84,8 +91,10 @@ class JawabanRespondenTable
                         $query->where(function ($q) use ($search) {
                             $q->whereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%"))
                                 ->orWhere('payload->nama_lengkap', 'like', "%{$search}%")
+                                ->orWhere('payload->nama', 'like', "%{$search}%")
                                 ->orWhere('payload->nama_peserta', 'like', "%{$search}%")
                                 ->orWhere('payload->nama_opd', 'like', "%{$search}%")
+                                ->orWhere('payload->instansi', 'like', "%{$search}%")
                                 ->orWhere('payload->nik', 'like', "%{$search}%")
                                 ->orWhere('payload->no_hp', 'like', "%{$search}%");
                         });
@@ -109,12 +118,15 @@ class JawabanRespondenTable
 
                 TextColumn::make('opd')
                     ->label('Instansi / OPD')
-                    ->getStateUsing(fn ($record) => $record->payload['nama_opd'] ?? null)
+                    ->getStateUsing(fn ($record) => $record->payload['nama_opd'] ?? $record->payload['instansi'] ?? null)
                     ->placeholder('-')
                     ->limit(30)
-                    ->tooltip(fn ($record) => $record->payload['nama_opd'] ?? null)
+                    ->tooltip(fn ($record) => $record->payload['nama_opd'] ?? $record->payload['instansi'] ?? null)
                     ->searchable(query: function ($query, $search) {
-                        $query->where('payload->nama_opd', 'like', "%{$search}%");
+                        $query->where(function ($q) use ($search) {
+                            $q->where('payload->nama_opd', 'like', "%{$search}%")
+                                ->orWhere('payload->instansi', 'like', "%{$search}%");
+                        });
                     })
                     ->toggleable(),
 
@@ -269,6 +281,7 @@ class JawabanRespondenTable
                                         }
 
                                         return $record->payload['nama_lengkap']
+                                            ?? $record->payload['nama']
                                             ?? $record->payload['nama_peserta']
                                             ?? $record->payload['nama_kk']
                                             ?? 'Anonim';
@@ -284,26 +297,9 @@ class JawabanRespondenTable
                             ])->columns(2),
                         Section::make('Data Jawaban')
                             ->schema([
-                                KeyValueEntry::make('payload')
-                                    ->label('Jawaban')
-                                    ->getStateUsing(function ($record) {
-                                        return collect($record->payload ?? [])->map(function ($value) {
-                                            if (is_array($value)) {
-                                                if ($value !== [] && array_keys($value) !== range(0, count($value) - 1)) {
-                                                    return collect($value)
-                                                        ->map(fn ($v, $k) => "{$k}: ".(is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : (string) $v))
-                                                        ->implode(' | ');
-                                                }
-
-                                                return implode(', ', array_map(fn ($v) => is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : (string) $v, $value));
-                                            }
-                                            if (is_bool($value)) {
-                                                return $value ? 'Ya' : 'Tidak';
-                                            }
-
-                                            return (string) $value;
-                                        })->toArray();
-                                    }),
+                                ViewEntry::make('payload_preview')
+                                    ->hiddenLabel()
+                                    ->view('filament.components.submission-payload-preview'),
                             ]),
                         Section::make('Metadata')
                             ->schema([

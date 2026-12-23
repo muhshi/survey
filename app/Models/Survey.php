@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SurveyMode;
+use chillerlan\QRCode\QRCode;
 use Database\Factories\SurveyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -203,7 +204,29 @@ class Survey extends Model
     }
 
     /**
-     * Parse the SurveyJS schema to extract field titles and choice mappings in order.
+     * Render a QR code data URI pointing to the public survey URL.
+     */
+    public function getQrCodeDataUri(): string
+    {
+        return (new QRCode)->render($this->getPublicUrl());
+    }
+
+    /**
+     * Check if a payload value is a safe base64-encoded image data URI (e.g. from SignaturePad).
+     */
+    public static function isImageDataUri(mixed $value): bool
+    {
+        if (! is_string($value)) {
+            return false;
+        }
+
+        return preg_match('/^data:image\/(?:png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+\/=\r\n]+$/i', trim($value)) === 1;
+    }
+
+    /**
+     * Parse the SurveyJS schema to extract field titles, types, and choice mappings in order.
+     *
+     * @return array{fields: array<string, string>, choices: array<string, array<string, mixed>>, types: array<string, string>}
      */
     public function getParsedSchema(): array
     {
@@ -211,12 +234,13 @@ class Survey extends Model
 
         $fields = [];
         $choicesMap = [];
+        $typesMap = [];
 
         if (! isset($schema['pages']) || ! is_array($schema['pages'])) {
-            return ['fields' => [], 'choices' => []];
+            return ['fields' => [], 'choices' => [], 'types' => []];
         }
 
-        $extractElements = function ($elements) use (&$extractElements, &$fields, &$choicesMap) {
+        $extractElements = function ($elements) use (&$extractElements, &$fields, &$choicesMap, &$typesMap) {
             if (! is_array($elements)) {
                 return;
             }
@@ -239,6 +263,7 @@ class Survey extends Model
                     $title = html_entity_decode(strip_tags($title));
 
                     $fields[$name] = $title;
+                    $typesMap[$name] = $element['type'] ?? 'text';
 
                     if (isset($element['choices']) && is_array($element['choices'])) {
                         foreach ($element['choices'] as $choice) {
@@ -266,6 +291,7 @@ class Survey extends Model
         return [
             'fields' => $fields,
             'choices' => $choicesMap,
+            'types' => $typesMap,
         ];
     }
 }
